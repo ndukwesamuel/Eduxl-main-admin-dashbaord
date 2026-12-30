@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { API_BASE, adminToken } from "./config";
 import AdminLogin from "./AdminLogin";
+import { PrepFlags, PrepMetrics } from "./PrepAdmin";
 
 function formatDate(iso) {
   if (!iso) return "—";
@@ -26,9 +27,9 @@ function Badge({ children, color }) {
   );
 }
 
-function NavItem({ icon, label, active, badge }) {
+function NavItem({ icon, label, active, badge, onClick }) {
   return (
-    <button style={{
+    <button onClick={onClick} aria-current={active ? "page" : undefined} style={{
       display: "flex", alignItems: "center", gap: 10, width: "100%",
       padding: "8px 12px", borderRadius: 10, border: "none", cursor: "pointer",
       fontSize: 13, fontWeight: 500, textAlign: "left",
@@ -64,6 +65,8 @@ function AdminDashboard({ token, onLogout }) {
   const [error, setError]       = useState(null);
   const [search, setSearch]     = useState("");
   const [persona, setPersona]   = useState("all");
+  const [view, setView]         = useState("users");
+  const [openFlags, setOpenFlags] = useState(undefined);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -124,8 +127,10 @@ function AdminDashboard({ token, onLogout }) {
         </div>
         <div style={{ padding: "0 10px", flex: 1 }}>
           <div style={{ fontSize: 10, fontWeight: 700, color: "#D1D5DB", letterSpacing: "1.2px", padding: "0 12px", marginBottom: 6, textTransform: "uppercase" }}>Overview</div>
-          <NavItem icon="📊" label="Dashboard" active />
-          <NavItem icon="👥" label="Users" badge={allUsers.length} />
+          <NavItem icon="📊" label="Dashboard" />
+          <NavItem icon="👥" label="Users" badge={allUsers.length} active={view === "users"} onClick={() => setView("users")} />
+          <NavItem icon="🚩" label="Flagged answers" badge={openFlags} active={view === "flags"} onClick={() => setView("flags")} />
+          <NavItem icon="📈" label="Prep metrics" active={view === "metrics"} onClick={() => setView("metrics")} />
           <NavItem icon="📚" label="Courses" />
           <NavItem icon="🎧" label="Podcasts" />
           <NavItem icon="🎬" label="Whiteboards" />
@@ -149,7 +154,10 @@ function AdminDashboard({ token, onLogout }) {
       </aside>
 
       {/* Main */}
-      <main style={{ marginLeft: 220, flex: 1, padding: 32 }}>
+      <main style={{ marginLeft: 220, flex: 1, padding: 32, minWidth: 0 }}>
+        {view === "flags" && <PrepFlags token={token} onLogout={onLogout} onOpenCount={setOpenFlags} />}
+        {view === "metrics" && <PrepMetrics token={token} onLogout={onLogout} />}
+        {view === "users" && <>
 
         {/* Top bar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28 }}>
@@ -279,6 +287,7 @@ function AdminDashboard({ token, onLogout }) {
             </tbody>
           </table>
         </div>
+        </>}
       </main>
 
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -300,7 +309,7 @@ export default function AdminPage() {
     return () => { meta.remove(); document.title = prevTitle; };
   }, []);
 
-  const logout = () => { adminToken.clear(); setToken(null); };
+  const logout = useCallback(() => { adminToken.clear(); setToken(null); }, []);
 
   if (!token) return <AdminLogin onLogin={setToken} />;
   return <AdminDashboard token={token} onLogout={logout} />;

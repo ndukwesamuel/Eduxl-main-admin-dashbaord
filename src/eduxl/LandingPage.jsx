@@ -33,21 +33,25 @@ function StoreButtons({ center }) {
     PLAY_STORE_URL && { href: PLAY_STORE_URL, label: "Google Play" },
   ].filter(Boolean);
 
-  if (btns.length === 0) {
-    return (
-      <p className={`m-0 text-sm text-slate-500 ${center ? "text-center" : ""}`}>
-        Coming soon to iOS, Android and desktop.
-      </p>
-    );
-  }
+  const soon = [!APP_STORE_URL && "iOS", !PLAY_STORE_URL && "Android", "desktop"].filter(Boolean);
+  const soonText =
+    soon.length > 1 ? `${soon.slice(0, -1).join(", ")} and ${soon[soon.length - 1]}` : soon[0];
+
   return (
-    <div className={`flex flex-wrap gap-3 ${center ? "justify-center" : ""}`}>
-      {btns.map((b) => (
-        <a key={b.label} href={b.href} target="_blank" rel="noreferrer"
-          className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white no-underline hover:bg-slate-700">
-          Get it on {b.label}
-        </a>
-      ))}
+    <div className={`flex flex-col gap-3 ${center ? "items-center" : ""}`}>
+      {btns.length > 0 && (
+        <div className={`flex flex-wrap gap-3 ${center ? "justify-center" : ""}`}>
+          {btns.map((b) => (
+            <a key={b.label} href={b.href} target="_blank" rel="noreferrer"
+              className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white no-underline hover:bg-slate-700">
+              Get it on {b.label}
+            </a>
+          ))}
+        </div>
+      )}
+      <p className={`m-0 text-sm text-slate-500 ${center ? "text-center" : ""}`}>
+        {btns.length > 0 ? "Also coming soon to" : "Coming soon to"} {soonText}.
+      </p>
     </div>
   );
 }
