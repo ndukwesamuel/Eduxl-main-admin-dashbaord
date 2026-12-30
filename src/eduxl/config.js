@@ -10,7 +10,9 @@ export const ADMIN_PATH = import.meta.env.VITE_ADMIN_PATH ?? "/ops-console-7q4m"
 
 // Leave empty to hide that store button on the landing page.
 export const APP_STORE_URL = import.meta.env.VITE_APP_STORE_URL ?? "";
-export const PLAY_STORE_URL = import.meta.env.VITE_PLAY_STORE_URL ?? "";
+export const PLAY_STORE_URL =
+  import.meta.env.VITE_PLAY_STORE_URL ??
+  "https://play.google.com/store/apps/details?id=com.samheart.eduxl";
 export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL ?? "";
 
 const TOKEN_KEY = "eduxl_admin_token";
