@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { API_BASE, adminToken } from "./config";
 import AdminLogin from "./AdminLogin";
 import { PrepFlags, PrepMetrics } from "./PrepAdmin";
@@ -24,6 +24,40 @@ function Badge({ children, color }) {
     <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, ...colors[color || "gray"] }}>
       {children}
     </span>
+  );
+}
+
+const INSTALL = {
+  installed: { text: "Has the app", color: "green" },
+  removed:   { text: "Removed it", color: "amber" },
+  unknown:   { text: "Can't tell", color: "gray" },
+  failed:    { text: "Check failed", color: "gray" },
+};
+const accountId = (u) => String(u.userId?._id ?? u.userId ?? u._id);
+
+function InstallSummary({ installs, shownIds, filter, onFilter }) {
+  const { counts, results, checkedAt } = installs;
+  const unlisted = results.filter((r) => !shownIds.has(r.userId)).length;
+  const options = [["all", "Everyone", results.length], ...Object.entries(INSTALL)
+    .filter(([k]) => k !== "failed" || counts.failed > 0)
+    .map(([k, v]) => [k, v.text, counts[k]])];
+  return (
+    <section aria-label="App check results" style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 16, padding: 20, marginBottom: 20 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+        {options.map(([key, text, count]) => (
+          <button key={key} onClick={() => onFilter(key)} aria-pressed={filter === key} style={{
+            border: `1px solid ${filter === key ? "#2563EB" : "#E5E7EB"}`, background: filter === key ? "#EFF6FF" : "#fff",
+            color: filter === key ? "#1D4ED8" : "#374151", borderRadius: 12, padding: "8px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer",
+          }}>{text}: {count}</button>
+        ))}
+      </div>
+      <p style={{ fontSize: 12, color: "#6B7280", margin: "12px 0 0", lineHeight: 1.6 }}>
+        Checked {new Date(checkedAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}. Nobody was notified.
+        {" "}“Can't tell” means we have no phone saved for them: they may be logged out, have notifications off, or only use a computer.
+        {" "}Someone who deleted the app recently can still show as having it for a while.
+        {unlisted > 0 && ` ${unlisted} of these accounts never set up a profile, so they are not in the table below.`}
+      </p>
+    </section>
   );
 }
 
@@ -67,6 +101,29 @@ function AdminDashboard({ token, onLogout }) {
   const [persona, setPersona]   = useState("all");
   const [view, setView]         = useState("users");
   const [openFlags, setOpenFlags] = useState(undefined);
+  const [installs, setInstalls] = useState(null);
+  const [installFilter, setInstallFilter] = useState("all");
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState("");
+  const installOf = useMemo(() => new Map((installs?.results ?? []).map((r) => [r.userId, r.status])), [installs]);
+  const shownIds = useMemo(() => new Set(allUsers.map(accountId)), [allUsers]);
+
+  const checkInstalls = async () => {
+    setChecking(true);
+    setCheckError("");
+    try {
+      const res = await fetch(`${API_BASE}/admin/installs`, { headers: { Authorization: `Bearer ${token}` } });
+      if (res.status === 401 || res.status === 403) { onLogout(); return; }
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.message || `Request failed (${res.status})`);
+      setInstalls(json.data);
+      setInstallFilter("all");
+    } catch (err) {
+      setCheckError(err.message);
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -97,9 +154,10 @@ function AdminDashboard({ token, onLogout }) {
       const email   = (u.email ?? u.userId?.email ?? "").toLowerCase();
       const matchQ  = name.includes(q) || email.includes(q);
       const matchP  = persona === "all" || (u.persona ?? "") === persona;
-      return matchQ && matchP;
+      const matchI  = installFilter === "all" || installOf.get(accountId(u)) === installFilter;
+      return matchQ && matchP && matchI;
     }));
-  }, [search, persona, allUsers]);
+  }, [search, persona, allUsers, installFilter, installOf]);
 
   const personas = ["all", ...new Set(allUsers.map((u) => u.persona).filter(Boolean))];
 
@@ -165,10 +223,21 @@ function AdminDashboard({ token, onLogout }) {
             <h1 style={{ fontSize: 22, fontWeight: 700, color: "#111827", margin: 0 }}>Users</h1>
             <p style={{ fontSize: 13, color: "#9CA3AF", margin: "4px 0 0" }}>All registered EduXL accounts</p>
           </div>
-          <button onClick={fetchUsers} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "#6B7280", cursor: "pointer" }}>
-            Refresh
-          </button>
+          <div style={{ display: "flex", gap: 10 }}>
+            <button onClick={checkInstalls} disabled={checking} style={{ background: "#2563EB", border: "1px solid #2563EB", borderRadius: 12, padding: "8px 16px", fontSize: 13, fontWeight: 600, color: "#fff", cursor: checking ? "wait" : "pointer", opacity: checking ? 0.7 : 1 }}>
+              {checking ? "Checking..." : "Check who has the app"}
+            </button>
+            <button onClick={fetchUsers} style={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 12, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "#6B7280", cursor: "pointer" }}>
+              Refresh
+            </button>
+          </div>
         </div>
+        {checkError && (
+          <div role="alert" style={{ background: "#FEF2F2", border: "1px solid #FECACA", color: "#991B1B", borderRadius: 12, padding: "10px 14px", fontSize: 13, marginBottom: 16 }}>
+            Could not check who has the app: {checkError}
+          </div>
+        )}
+        {installs && <InstallSummary installs={installs} shownIds={shownIds} filter={installFilter} onFilter={setInstallFilter} />}
 
         {/* Stats */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16, marginBottom: 28 }}>
@@ -208,6 +277,7 @@ function AdminDashboard({ token, onLogout }) {
               <tr>
                 <th style={thStyle}>Name</th>
                 <th style={thStyle}>Email</th>
+                {installs && <th style={thStyle}>Phone app</th>}
                 <th style={thStyle}>Persona</th>
                 <th style={thStyle}>Onboarding</th>
                 <th style={thStyle}>Step</th>
@@ -226,14 +296,14 @@ function AdminDashboard({ token, onLogout }) {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={16}>
+                <tr><td colSpan={installs ? 17 : 16}>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "60px 24px", gap: 12 }}>
                     <div style={{ width: 28, height: 28, border: "2.5px solid #E5E7EB", borderTopColor: "#2563EB", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />
                     <span style={{ fontSize: 13, color: "#9CA3AF" }}>Loading users...</span>
                   </div>
                 </td></tr>
               ) : error ? (
-                <tr><td colSpan={16}>
+                <tr><td colSpan={installs ? 17 : 16}>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "60px 24px", gap: 8, textAlign: "center" }}>
                     <span style={{ fontSize: 32 }}>⚠️</span>
                     <span style={{ fontSize: 14, fontWeight: 600, color: "#374151" }}>Could not load users</span>
@@ -242,7 +312,7 @@ function AdminDashboard({ token, onLogout }) {
                   </div>
                 </td></tr>
               ) : filtered.length === 0 ? (
-                <tr><td colSpan={16}>
+                <tr><td colSpan={installs ? 17 : 16}>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "60px 24px", gap: 8 }}>
                     <span style={{ fontSize: 32 }}>🔍</span>
                     <span style={{ fontSize: 14, fontWeight: 600, color: "#374151" }}>No users found</span>
@@ -255,6 +325,7 @@ function AdminDashboard({ token, onLogout }) {
                   const email = u.email ?? u.userId?.email ?? "—";
                   const sp    = u.studyPattern ?? {};
                   const cp    = u.coachPreferences ?? {};
+                  const install = INSTALL[installOf.get(accountId(u))];
                   return (
                     <tr key={u._id}>
                       <td style={tdStyle}>
@@ -266,6 +337,7 @@ function AdminDashboard({ token, onLogout }) {
                         </div>
                       </td>
                       <td style={{ ...tdStyle, fontFamily: "monospace", color: "#6B7280" }}>{email}</td>
+                      {installs && <td style={tdStyle}>{install ? <Badge color={install.color}>{install.text}</Badge> : "—"}</td>}
                       <td style={tdStyle}><Badge color="blue">{u.persona ?? "—"}</Badge></td>
                       <td style={tdStyle}><Badge color={u.onboardingCompleted ? "green" : "amber"}>{u.onboardingCompleted ? "Done" : "Pending"}</Badge></td>
                       <td style={{ ...tdStyle, textAlign: "center" }}>{u.onboardingStep ?? "—"}</td>
