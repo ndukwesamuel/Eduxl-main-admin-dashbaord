@@ -13,6 +13,15 @@ export const APP_STORE_URL = import.meta.env.VITE_APP_STORE_URL ?? "";
 export const PLAY_STORE_URL =
   import.meta.env.VITE_PLAY_STORE_URL ??
   "https://play.google.com/store/apps/details?id=com.samheart.eduxl";
+
+// Desktop installers, too big for this repo, live in their own GitHub repo.
+// "latest/download" always serves the newest release, so these links stay the
+// same as long as the file names do. Empty hides that button.
+const DOWNLOADS = "https://github.com/ndukwesamuel/eduxl-downloads/releases/latest/download";
+export const WINDOWS_URL = import.meta.env.VITE_WINDOWS_URL ?? `${DOWNLOADS}/EduXL-Windows.exe`;
+export const MAC_APPLE_URL = import.meta.env.VITE_MAC_APPLE_URL ?? `${DOWNLOADS}/EduXL-Mac-arm64.dmg`;
+export const MAC_INTEL_URL = import.meta.env.VITE_MAC_INTEL_URL ?? `${DOWNLOADS}/EduXL-Mac-x64.dmg`;
+
 export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL ?? "";
 
 const TOKEN_KEY = "eduxl_admin_token";

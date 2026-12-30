@@ -2,7 +2,9 @@ import {
   FileText, Headphones, Clapperboard, MessageCircle, Landmark, Building2,
   Flame, ListChecks, Upload, Sparkles, TrendingUp, GraduationCap, BookOpen, Briefcase,
 } from "lucide-react";
-import { APP_STORE_URL, PLAY_STORE_URL, CONTACT_EMAIL } from "./config";
+import {
+  APP_STORE_URL, PLAY_STORE_URL, CONTACT_EMAIL, WINDOWS_URL, MAC_APPLE_URL, MAC_INTEL_URL,
+} from "./config";
 
 const features = [
   { icon: FileText, title: "DrillPad", text: "Upload a PDF or paste a link and get up to 50 practice questions, flashcards and quizzes from your own material." },
@@ -27,13 +29,39 @@ const steps = [
   { icon: TrendingUp, title: "Practise and track", text: "Drill daily, review what you missed, and watch your scores and streak grow." },
 ];
 
+const desktopDownloads = [
+  { href: WINDOWS_URL, label: "Windows" },
+  { href: MAC_APPLE_URL, label: "Mac (Apple chip)" },
+  { href: MAC_INTEL_URL, label: "Mac (Intel)" },
+].filter((d) => d.href);
+
+function DesktopHelp() {
+  if (!desktopDownloads.length) return null;
+  const hasMac = Boolean(MAC_APPLE_URL || MAC_INTEL_URL);
+  return (
+    <div className="mx-auto mt-4 max-w-xl text-left text-sm leading-relaxed text-slate-600">
+      {MAC_APPLE_URL && MAC_INTEL_URL && (
+        <p className="m-0">
+          <strong>Which Mac do I have?</strong> Open the Apple menu, then About This Mac. If it says M1 or
+          any other M chip, choose Apple chip. If it says Intel, choose Intel.
+        </p>
+      )}
+      <p className="mb-0 mt-2">
+        <strong>Warning the first time you open it?</strong>
+        {WINDOWS_URL && " On Windows, click More info, then Run anyway."}
+        {hasMac && " On a Mac, open System Settings, then Privacy & Security, and click Open Anyway."}
+      </p>
+    </div>
+  );
+}
+
 function StoreButtons({ center }) {
   const btns = [
     APP_STORE_URL && { href: APP_STORE_URL, label: "App Store" },
     PLAY_STORE_URL && { href: PLAY_STORE_URL, label: "Google Play" },
   ].filter(Boolean);
 
-  const soon = [!APP_STORE_URL && "iOS", !PLAY_STORE_URL && "Android", "desktop"].filter(Boolean);
+  const soon = [!APP_STORE_URL && "iOS", !PLAY_STORE_URL && "Android", !desktopDownloads.length && "desktop"].filter(Boolean);
   const soonText =
     soon.length > 1 ? `${soon.slice(0, -1).join(", ")} and ${soon[soon.length - 1]}` : soon[0];
 
@@ -49,9 +77,21 @@ function StoreButtons({ center }) {
           ))}
         </div>
       )}
-      <p className={`m-0 text-sm text-slate-500 ${center ? "text-center" : ""}`}>
-        {btns.length > 0 ? "Also coming soon to" : "Coming soon to"} {soonText}.
-      </p>
+      {desktopDownloads.length > 0 && (
+        <div className={`flex flex-wrap gap-3 ${center ? "justify-center" : ""}`}>
+          {desktopDownloads.map((d) => (
+            <a key={d.label} href={d.href}
+              className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 no-underline hover:bg-slate-100">
+              Download for {d.label}
+            </a>
+          ))}
+        </div>
+      )}
+      {soon.length > 0 && (
+        <p className={`m-0 text-sm text-slate-500 ${center ? "text-center" : ""}`}>
+          {btns.length + desktopDownloads.length > 0 ? "Also coming soon to" : "Coming soon to"} {soonText}.
+        </p>
+      )}
     </div>
   );
 }
@@ -183,6 +223,7 @@ export default function LandingPage() {
           </p>
           <div className="rounded-2xl bg-white/95 px-4 py-4">
             <StoreButtons center />
+            <DesktopHelp />
           </div>
         </div>
       </section>
